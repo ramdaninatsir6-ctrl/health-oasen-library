@@ -4,25 +4,45 @@ export default async function handler(req, res) {
   }
 
   try {
-    const { message } = req.body;
     const apiKey = process.env.GEMINI_API_KEY;
+    if (!apiKey) {
+      return res.status(500).json({ error: 'GEMINI_API_KEY belum diatur di Vercel.' });
+    }
 
-    const host = 'generativelanguage.' + 'googleapis.com';
-    const path = '/v1beta/models/gemini-2.5-flash:generateContent?key=';
-    const endpoint = 'https://' + host + path + apiKey;
+    const { payload } = req.body;
+    const models = [
+      'gemini-2.5-flash',
+      'gemini-3.5-flash-lite',
+      'gemini-3.5-flash',
+      'gemini-flash-lite-latest'
+    ];
 
-    const response = await fetch(endpoint, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        contents: [{ parts: [{ text: message }] }]
-      })
-    });
+    let lastError = 'Gagal menghubungi Gemini.';
 
-    const data = await response.json();
-    const reply = data.candidates?.[0]?.content?.parts?.[0]?.text || 'Maaf, tidak ada respons.';
-    res.status(200).json({ reply });
+    for (const model of models) {
+      const host = 'generativelanguage.' + 'googleapis.com';
+      const url = 'https://' + host + '/v1beta/models/' + model + ':generateContent?key=' + encodeURIComponent(apiKey);
+
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload)
+      });
+
+      if (response.ok) {
+        const data = await response.json();
+        return res.status(200).json(data);
+      }
+
+      const errText = await response.text().catch(() => '');
+      lastError = 'HTTP ' + response.status + ': ' + errText.slice(0, 200);
+      if (![400, 403, 404, 429, 500, 503].includes(response.status)) {
+        break;
+      }
+    }
+
+    return res.status(502).json({ error: lastError });
   } catch (error) {
-    res.status(500).json({ error: 'Gagal menghubungi Gemini' });
+    return res.status(500).json({ error: 'Terjadi kesalahan pada server Vercel.' });
   }
 }
