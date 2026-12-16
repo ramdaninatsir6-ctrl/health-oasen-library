@@ -2,23 +2,6 @@ import { CategoryCode, ChatMessage, EnrichedDraft } from '../types';
 import { CATEGORY_MAP } from '../data/categories';
 import { buildPubMedSearchUrl, buildScholarSearchUrl } from '../utils/device';
 
-const GEMINI_API_KEY = 'AQ.Ab8RN6IABaQvHsoDITrZBMAzKujBHdEI4q5-V6Iw2PsRKxT2Ng';
-
-// Prioritaskan gemini-2.5-flash sesuai konfigurasi, lalu fallback otomatis ke model
-// Gemini Flash aktif (seperti gemini-3.5-flash-lite) bila key baru mendapat 404 deprecation.
-const MODEL_PRIORITY = [
-  'gemini-2.5-flash',
-  'gemini-3.5-flash-lite',
-  'gemini-3.5-flash',
-  'gemini-flash-lite-latest',
-];
-
-let cachedWorkingModel: string | null = null;
-
-function buildEndpoint(model: string): string {
-  return `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${encodeURIComponent(GEMINI_API_KEY)}`;
-}
-
 const OASEN_CHAT_SYSTEM_INSTRUCTION = `Kamu adalah "Asisten AI OASEN", asisten virtual yang hangat, cerdas, empatik, luwes, dan menyenangkan di platform Health OASEN Library.
 
 Gaya & Prinsip Berkomunikasi:
@@ -149,7 +132,6 @@ interface GeminiContent {
   role: 'user' | 'model';
   parts: { text: string }[];
 }
-
 async function callGeminiRaw(
   contents: GeminiContent[],
   systemInstruction: string,
@@ -168,69 +150,36 @@ async function callGeminiRaw(
     },
   };
 
-  let lastError = 'Gagal terhubung ke layanan Gemini API.';
-  const modelsToTry = cachedWorkingModel
-    ? [cachedWorkingModel, ...MODEL_PRIORITY.filter((m) => m !== cachedWorkingModel)]
-    : MODEL_PRIORITY;
+  const response = await fetch('/api/chat', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ payload }),
+  });
 
-  for (const model of modelsToTry) {
-    const controller = new AbortController();
-    const timeoutId = window.setTimeout(() => controller.abort(), 18000);
-    try {
-      const response = await fetch(buildEndpoint(model), {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify(payload),
-        signal: controller.signal,
-      });
-
-      window.clearTimeout(timeoutId);
-
-      if (!response.ok) {
-        const errText = await response.text().catch(() => '');
-        lastError = `HTTP ${response.status}: ${errText.slice(0, 200)}`;
-        if (cachedWorkingModel === model) cachedWorkingModel = null;
-        // Jika model 404/400/403/429/503, coba model berikutnya dalam daftar
-        if ([400, 403, 404, 429, 500, 503].includes(response.status)) {
-          continue;
-        }
-        throw new Error(lastError);
-      }
-
-      const data = await response.json();
-      const parts = data?.candidates?.[0]?.content?.parts;
-      if (Array.isArray(parts) && parts.length > 0) {
-        const combined = parts
-          .filter((p: { thought?: boolean }) => !p?.thought)
-          .map((p: { text?: string }) => (typeof p?.text === 'string' ? p.text : ''))
-          .join('')
-          .trim();
-        if (combined) {
-          cachedWorkingModel = model;
-          return combined;
-        }
-      }
-
-      const blockReason = data?.promptFeedback?.blockReason;
-      if (blockReason) {
-        return 'Maaf, pertanyaan ini tidak dapat saya proses sepenuhnya karena filter keamanan. Coba sampaikan dengan kalimat lain ya, saya siap membantu semampuku.';
-      }
-      lastError = 'Respons AI kosong.';
-    } catch (err) {
-      window.clearTimeout(timeoutId);
-      if (cachedWorkingModel === model) cachedWorkingModel = null;
-      lastError =
-        err instanceof Error
-          ? err.name === 'AbortError'
-            ? 'Waktu tunggu respons habis, mencoba jalur lain...'
-            : err.message
-          : String(err);
-    }
+  if (!response.ok) {
+    const errData = await response.json().catch(() => ({}));
+    throw new Error(errData.error || `HTTP ${response.status}`);
   }
 
-  throw new Error(lastError);
+  const data = await response.json();
+  const parts = data?.candidates?.[0]?.content?.parts;
+  if (Array.isArray(parts) && parts.length > 0) {
+    const combined = parts
+      .filter((p: { thought?: boolean }) => !p?.thought)
+      .map((p: { text?: string }) => (typeof p?.text === 'string' ? p.text : ''))
+      .join('')
+      .trim();
+    if (combined) return combined;
+  }
+
+  const blockReason = data?.promptFeedback?.blockReason;
+  if (blockReason) {
+    return 'Maaf, pertanyaan ini tidak dapat saya proses sepenuhnya karena filter keamanan. Coba sampaikan dengan kalimat lain ya, saya siap membantu semampuku.';
+  }
+
+  throw new Error('Respons AI kosong.');
+}
+
 }
 
 export async function sendChatToOasenAI(history: ChatMessage[], newUserText: string): Promise<string> {
