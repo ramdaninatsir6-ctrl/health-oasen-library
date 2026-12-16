@@ -1,0 +1,200 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
+  --font-serif: "Newsreader", ui-serif, Georgia, serif;
+  --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+
+  --color-oasis-50: #eff9f5;
+  --color-oasis-100: #d8f0e7;
+  --color-oasis-200: #b4e1d1;
+  --color-oasis-300: #82cbb4;
+  --color-oasis-400: #4dae93;
+  --color-oasis-500: #2b9178;
+  --color-oasis-600: #1c7460;
+  --color-oasis-700: #175d4e;
+  --color-oasis-800: #154a40;
+  --color-oasis-900: #123e36;
+  --color-oasis-950: #08231f;
+
+  --color-sage-50: #f3f7f4;
+  --color-sage-100: #e3ece6;
+  --color-sage-200: #c8d9ce;
+  --color-sage-300: #a2beac;
+  --color-sage-400: #779d86;
+  --color-sage-500: #578068;
+  --color-sage-600: #436652;
+  --color-sage-700: #365243;
+}
+
+@layer base {
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    background-color: #eaf4ef;
+    color: #0f2f2a;
+  }
+
+  body {
+    min-height: 100dvh;
+    background-color: #e9f3ee;
+    overflow-x: hidden;
+  }
+}
+
+/* Latar belakang berlapis: mesh gradient teal & sage + pola geometris klinis halus */
+.oasen-canvas {
+  background-color: #ebf5f0;
+  background-image:
+    radial-gradient(ellipse 85% 60% at 8% -5%, rgba(45, 169, 146, 0.24), transparent 60%),
+    radial-gradient(ellipse 70% 55% at 96% 8%, rgba(130, 189, 160, 0.30), transparent 58%),
+    radial-gradient(ellipse 65% 50% at 50% 52%, rgba(208, 237, 224, 0.45), transparent 65%),
+    radial-gradient(ellipse 75% 60% at 88% 92%, rgba(20, 128, 114, 0.20), transparent 60%),
+    radial-gradient(ellipse 60% 50% at 10% 88%, rgba(148, 189, 168, 0.28), transparent 58%);
+  background-attachment: fixed;
+}
+
+.oasen-geo-pattern {
+  background-image: url("data:image/svg+xml,%3Csvg width='72' height='72' viewBox='0 0 72 72' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%230f6458' stroke-opacity='0.065' stroke-width='0.9'%3E%3Cpath d='M36 0L72 20.784V62.354L36 83.138L0 62.354V20.784L36 0z' transform='translate(0 -5.5)'/%3E%3Ccircle cx='36' cy='36' r='1.6' fill='%230f6458' fill-opacity='0.09' stroke='none'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 72px 72px;
+}
+
+.oasen-card-pattern {
+  background-image: url("data:image/svg+xml,%3Csvg width='64' height='64' viewBox='0 0 64 64' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' stroke='%23ffffff' stroke-opacity='0.14' stroke-width='1'%3E%3Ccircle cx='32' cy='32' r='22'/%3E%3Ccircle cx='32' cy='32' r='10'/%3E%3Cpath d='M32 4v8M32 52v8M4 32h8M52 32h8'/%3E%3C/g%3E%3C/svg%3E");
+  background-size: 96px 96px;
+}
+
+.oasen-dot-pattern {
+  background-image: radial-gradient(rgba(15, 100, 88, 0.14) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+/* Permukaan glassmorphism berlapis */
+.glass-panel {
+  background: linear-gradient(
+    145deg,
+    rgba(255, 255, 255, 0.84) 0%,
+    rgba(244, 251, 248, 0.72) 100%
+  );
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  border: 1px solid rgba(255, 255, 255, 0.85);
+  box-shadow:
+    0 14px 40px -16px rgba(10, 68, 60, 0.16),
+    0 2px 6px -1px rgba(10, 68, 60, 0.05),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+}
+
+.glass-panel-strong {
+  background: linear-gradient(
+    160deg,
+    rgba(255, 255, 255, 0.92) 0%,
+    rgba(241, 249, 245, 0.86) 100%
+  );
+  backdrop-filter: blur(22px);
+  -webkit-backdrop-filter: blur(22px);
+  border: 1px solid rgba(255, 255, 255, 0.92);
+  box-shadow:
+    0 18px 46px -14px rgba(8, 56, 49, 0.22),
+    0 4px 12px -2px rgba(8, 56, 49, 0.07),
+    inset 0 1px 0 rgba(255, 255, 255, 0.95);
+}
+
+.glass-teal {
+  background: linear-gradient(
+    135deg,
+    rgba(13, 98, 86, 0.92) 0%,
+    rgba(19, 128, 111, 0.88) 55%,
+    rgba(32, 148, 127, 0.86) 100%
+  );
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(196, 241, 229, 0.35);
+  box-shadow:
+    0 18px 40px -14px rgba(8, 58, 51, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+/* Animasi mengapung lembut */
+@keyframes floatSlow {
+  0%, 100% {
+    transform: translate3d(0, 0px, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(0, -10px, 0) rotate(2deg);
+  }
+}
+
+@keyframes floatMedium {
+  0%, 100% {
+    transform: translate3d(0, 0px, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(0, -14px, 0) rotate(-2.5deg);
+  }
+}
+
+@keyframes floatGentle {
+  0%, 100% {
+    transform: translate3d(0, 0px, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(0, -8px, 0) scale(1.03);
+  }
+}
+
+@keyframes pulseSoft {
+  0%, 100% {
+    opacity: 0.45;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 0.85;
+    transform: scale(1.06);
+  }
+}
+
+.animate-float-slow {
+  animation: floatSlow 6.2s ease-in-out infinite;
+}
+
+.animate-float-medium {
+  animation: floatMedium 5.2s ease-in-out infinite;
+}
+
+.animate-float-gentle {
+  animation: floatGentle 4.8s ease-in-out infinite;
+}
+
+.animate-pulse-soft {
+  animation: pulseSoft 5s ease-in-out infinite;
+}
+
+/* Scrollbar halus */
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+
+.oasen-scroll::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+.oasen-scroll::-webkit-scrollbar-track {
+  background: rgba(15, 118, 110, 0.05);
+  border-radius: 9999px;
+}
+.oasen-scroll::-webkit-scrollbar-thumb {
+  background: rgba(15, 118, 110, 0.24);
+  border-radius: 9999px;
+}
+.oasen-scroll::-webkit-scrollbar-thumb:hover {
+  background: rgba(15, 118, 110, 0.42);
+}
+
+.pb-safe {
+  padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+}
