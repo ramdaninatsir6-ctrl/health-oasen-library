@@ -180,8 +180,6 @@ async function callGeminiRaw(
   throw new Error('Respons AI kosong.');
 }
 
-}
-
 export async function sendChatToOasenAI(history: ChatMessage[], newUserText: string): Promise<string> {
   // Ambil maksimal 16 pesan terakhir (lewati error & welcome pesan model pertama agar urutan diawali role 'user')
   const validHistory = history
