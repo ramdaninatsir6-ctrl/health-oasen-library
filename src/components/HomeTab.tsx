@@ -4,6 +4,7 @@ import {
   AlertCircle,
   BookOpenText,
   Bot,
+  FileSearch,
   MessageSquareText,
   RotateCcw,
   SendHorizontal,
@@ -17,6 +18,7 @@ import { sendChatToOasenAI } from '../services/gemini';
 import { MarkdownRenderer } from './MarkdownRenderer';
 import { FeatureCarousel } from './FeatureCarousel';
 import { HomeHealthGuides } from './HomeHealthGuides';
+import { CredibilityChecker } from './CredibilityChecker';
 
 const QUICK_PROMPTS_STORAGE_KEY = 'oasen_show_quick_prompts_v1';
 
@@ -85,6 +87,15 @@ export const HomeTab: React.FC<HomeTabProps> = ({
         }
       }, 420);
     }
+  }, []);
+
+  const scrollToCredibilityChecker = useCallback(() => {
+    const section = document.getElementById('uji-kredibilitas');
+    section?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    window.setTimeout(() => {
+      const inputEl = document.getElementById('credibility-content-input') as HTMLTextAreaElement | null;
+      inputEl?.focus({ preventScroll: true });
+    }, 450);
   }, []);
 
   const handlePrefillAI = useCallback(
@@ -242,8 +253,8 @@ export const HomeTab: React.FC<HomeTabProps> = ({
               Ruang belajar kesehatan yang ramah dan mudah dipahami untuk semua kalangan. Temukan panduan medis klinis, gizi, gaya hidup sehat, hingga standar informatika kesehatan yang merujuk pada sumber ilmiah terpercaya—atau langsung berdiskusi dengan Asisten AI kami kapan saja.
             </p>
 
-            {/* 2 Tombol Utama yang Jelas */}
-            <div className="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-3">
+            {/* Tombol Aksi Utama Hero */}
+            <div className="pt-2 flex flex-col sm:flex-row sm:flex-wrap items-stretch sm:items-center gap-3">
               <button
                 type="button"
                 onClick={() => scrollToAiChat(true)}
@@ -260,6 +271,15 @@ export const HomeTab: React.FC<HomeTabProps> = ({
               >
                 <BookOpenText className="w-4.5 h-4.5 text-emerald-100" />
                 <span>Jelajahi Pustaka Medis</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={scrollToCredibilityChecker}
+                className="inline-flex items-center justify-center gap-2 px-4 py-3.5 rounded-2xl bg-emerald-300/20 hover:bg-emerald-300/30 border border-emerald-200/40 text-emerald-50 text-[13.5px] font-bold backdrop-blur-sm hover:-translate-y-0.5 active:translate-y-0 transition cursor-pointer"
+              >
+                <FileSearch className="w-4.5 h-4.5 text-emerald-200" />
+                <span>Uji Kredibilitas Info</span>
               </button>
             </div>
 
@@ -620,13 +640,17 @@ export const HomeTab: React.FC<HomeTabProps> = ({
         </div>
       </motion.section>
 
-      {/* 5. Slider / Carousel Interaktif Sorotan Fitur Utama */}
+      {/* 5. UJI KREDIBILITAS INFO KESEHATAN (CRAAP + DISCERN) */}
+      <CredibilityChecker onAskAI={handlePrefillAI} />
+
+      {/* 6. Slider / Carousel Interaktif Sorotan Fitur Utama */}
       <FeatureCarousel
         libraryCount={libraryCount}
         eventCount={eventCount}
         onExploreLibrary={onExploreLibrary}
         onStartChat={() => scrollToAiChat(true)}
         onOpenEvents={onOpenEvents}
+        onOpenCredibilityCheck={scrollToCredibilityChecker}
       />
     </div>
   );

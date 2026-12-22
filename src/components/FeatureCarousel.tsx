@@ -6,6 +6,7 @@ import {
   CalendarDays,
   ChevronLeft,
   ChevronRight,
+  FileSearch,
   Pause,
   Play,
   ShieldCheck,
@@ -17,6 +18,7 @@ interface FeatureCarouselProps {
   onExploreLibrary: () => void;
   onStartChat: () => void;
   onOpenEvents: () => void;
+  onOpenCredibilityCheck: () => void;
 }
 
 interface SlideItem {
@@ -39,6 +41,7 @@ export const FeatureCarousel: React.FC<FeatureCarouselProps> = ({
   onExploreLibrary,
   onStartChat,
   onOpenEvents,
+  onOpenCredibilityCheck,
 }) => {
   const [activeIndex, setActiveIndex] = useState(0);
   const [direction, setDirection] = useState<1 | -1>(1);
@@ -50,7 +53,7 @@ export const FeatureCarousel: React.FC<FeatureCarouselProps> = ({
     {
       id: 'pustaka',
       number: '01',
-      eyebrow: 'Sorotan Fitur • 01 / 03',
+      eyebrow: 'Sorotan Fitur • 01 / 04',
       title: 'Katalog Pustaka Medis Terstandar',
       description:
         'Akses ensiklopedia kesehatan yang disusun ringkas, jernih, dan merujuk pada pedoman resmi WHO, Kemenkes RI, PubMed, serta standar informatika medis HL7 FHIR. Pilih mode "Versi Teks Saja" untuk hemat kuota atau "Versi Full Visual" dengan ilustrasi edukator dan organ tubuh.',
@@ -95,7 +98,7 @@ export const FeatureCarousel: React.FC<FeatureCarouselProps> = ({
     {
       id: 'ai',
       number: '02',
-      eyebrow: 'Sorotan Fitur • 02 / 03',
+      eyebrow: 'Sorotan Fitur • 02 / 04',
       title: 'Asisten Literasi Kesehatan AI Aman',
       description:
         'Punya pertanyaan kesehatan sehari-hari, istilah medis yang membingungkan, atau ingin tahu seputar gizi dan tidur? Ngobrol santai dengan Asisten AI OASEN dalam Bahasa Indonesia yang empatik, rapi, dan diarahkan pada pencarian jurnal ilmiah terpercaya tanpa tautan mati.',
@@ -139,7 +142,7 @@ export const FeatureCarousel: React.FC<FeatureCarouselProps> = ({
     {
       id: 'event',
       number: '03',
-      eyebrow: 'Sorotan Fitur • 03 / 03',
+      eyebrow: 'Sorotan Fitur • 03 / 04',
       title: 'Event & Kolaborasi Multidisiplin',
       description:
         'Temukan jadwal webinar literasi kesehatan, seminar informatika medis, dan lokakarya lintas jurusan. Mahasiswa, tenaga kesehatan, ahli gizi, hingga pengembang IT juga dapat mengajukan ajakan kolaborasi riset, peninjauan materi, atau pengembangan platform.',
@@ -197,6 +200,38 @@ export const FeatureCarousel: React.FC<FeatureCarouselProps> = ({
               />
             </g>
           ))}
+        </svg>
+      ),
+    },
+    {
+      id: 'credibility',
+      number: '04',
+      eyebrow: 'Sorotan Fitur • 04 / 04',
+      title: 'Uji Kredibilitas Info Kesehatan',
+      description:
+        'Ragu dengan berita viral, broadcast WhatsApp, atau klaim suplemen ajaib? Tempel teksnya di alat audit berbasis rubrik CRAAP dan DISCERN untuk melihat skor kredibilitas, tanda bahaya misinformasi, dan tautan verifikasi PubMed/Google Scholar.',
+      highlights: [
+        'Penilaian 5 dimensi CRAAP (Currency, Relevance, Authority, Accuracy, Purpose)',
+        'Checklist kualitas informasi pasien DISCERN & deteksi Red Flags',
+        'Dilengkapi tautan verifikasi aman ke PubMed & Google Scholar',
+      ],
+      ctaLabel: 'Uji Info Kesehatan Sekarang',
+      accentGradient: 'from-[#0d5852] via-[#15786c] to-[#1e9382]',
+      icon: FileSearch,
+      onAction: onOpenCredibilityCheck,
+      illustration: (
+        <svg viewBox="0 0 280 200" className="w-full h-auto max-w-[260px] mx-auto" aria-hidden="true">
+          <rect x="16" y="18" width="248" height="164" rx="22" fill="#E6F5F0" />
+          <rect x="40" y="38" width="140" height="124" rx="16" fill="#FFFFFF" stroke="#B7DFD1" strokeWidth="2" />
+          <rect x="56" y="54" width="76" height="8" rx="4" fill="#0E6257" />
+          <rect x="56" y="72" width="106" height="6" rx="3" fill="#186D60" fillOpacity="0.28" />
+          <rect x="56" y="85" width="94" height="6" rx="3" fill="#186D60" fillOpacity="0.2" />
+          <rect x="56" y="106" width="106" height="10" rx="5" fill="#DFF2EA" />
+          <rect x="56" y="106" width="82" height="10" rx="5" fill="#15806F" />
+          <rect x="56" y="126" width="52" height="18" rx="9" fill="#D1FAE5" />
+          <rect x="114" y="126" width="48" height="18" rx="9" fill="#FEF3C7" />
+          <circle cx="206" cy="98" r="34" fill="#0E6257" stroke="#FFFFFF" strokeWidth="4" />
+          <path d="M193 98 L202 107 L220 89" fill="none" stroke="#A7F3D0" strokeWidth="4.5" strokeLinecap="round" strokeLinejoin="round" />
         </svg>
       ),
     },
