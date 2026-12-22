@@ -208,6 +208,38 @@ export function App() {
     recordAccessLog(TAB_LABELS.beranda, 'tab');
   }, [recordAccessLog]);
 
+  // Pulihkan sesi Admin jika cookie sesi server (/api/admin-auth) masih aktif
+  useEffect(() => {
+    let active = true;
+    fetch('/api/admin-auth', { method: 'GET', credentials: 'same-origin' })
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data: { authenticated?: boolean } | null) => {
+        if (active && data?.authenticated === true) {
+          setIsAdmin(true);
+        }
+      })
+      .catch(() => {
+        // Diamkan bila dijalankan tanpa server /api (mis. preview statis / vite dev biasa)
+      });
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleAdminLogout = useCallback(async () => {
+    try {
+      await fetch('/api/admin-auth', {
+        method: 'DELETE',
+        credentials: 'same-origin',
+      });
+    } catch {
+      // Tetap kunci state UI walaupun request jaringan gagal
+    } finally {
+      setIsAdmin(false);
+      notify('info', 'Mode Admin telah dikunci kembali.');
+    }
+  }, [notify]);
+
   // Sinkronisasi ke localStorage
   useEffect(() => {
     saveToStorage(STORAGE_KEYS.flashcards, flashcards);
@@ -648,6 +680,7 @@ export function App() {
               onUpdateAbout={setAboutContent}
               isAdmin={isAdmin}
               onSetAdmin={setIsAdmin}
+              onAdminLogout={handleAdminLogout}
               submissions={submissions}
               onUpdateSubmissionDraft={handleUpdateSubmissionDraft}
               onApproveSubmission={handleApproveSubmission}

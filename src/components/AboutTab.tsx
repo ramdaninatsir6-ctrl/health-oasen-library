@@ -10,6 +10,7 @@ import {
   Handshake,
   Info,
   KeyRound,
+  Loader2,
   Lock,
   Mail,
   MessageSquareHeart,
@@ -32,13 +33,12 @@ import { CREATOR_CREDIT } from '../data/defaults';
 import { BrandLogo } from './BrandLogo';
 import { AdminDashboard } from './AdminDashboard';
 
-const ADMIN_SECRET_CODE = 'baleoasen2';
-
 interface AboutTabProps {
   aboutContent: AboutContent;
   onUpdateAbout: (next: AboutContent) => void;
   isAdmin: boolean;
   onSetAdmin: (val: boolean) => void;
+  onAdminLogout: () => Promise<void>;
   submissions: Submission[];
   onUpdateSubmissionDraft: (id: string, draft: EnrichedDraft) => void;
   onApproveSubmission: (submission: Submission, code: string, draft: EnrichedDraft) => void;
@@ -67,6 +67,7 @@ export const AboutTab: React.FC<AboutTabProps> = ({
   onUpdateAbout,
   isAdmin,
   onSetAdmin,
+  onAdminLogout,
   submissions,
   onUpdateSubmissionDraft,
   onApproveSubmission,
@@ -93,17 +94,45 @@ export const AboutTab: React.FC<AboutTabProps> = ({
   const [codeInput, setCodeInput] = useState('');
   const [showCode, setShowCode] = useState(false);
   const [authError, setAuthError] = useState('');
+  const [isVerifying, setIsVerifying] = useState(false);
 
-  const handleUnlock = (e: React.FormEvent) => {
+  const handleUnlock = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (codeInput === ADMIN_SECRET_CODE) {
-      onSetAdmin(true);
-      setAuthModalOpen(false);
-      setCodeInput('');
-      setAuthError('');
-      onNotify('success', 'Akses diterima! Selamat datang di Dasbor Pengelola (Admin).');
-    } else {
-      setAuthError('Kode akses salah. Akses ini dikunci khusus bagi pengelola resmi.');
+    if (!codeInput || isVerifying) return;
+
+    setIsVerifying(true);
+    setAuthError('');
+
+    try {
+      const response = await fetch('/api/admin-auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        credentials: 'same-origin',
+        body: JSON.stringify({ code: codeInput }),
+      });
+
+      const data = (await response.json().catch(() => null)) as {
+        authenticated?: boolean;
+        error?: string;
+      } | null;
+
+      if (response.ok && data?.authenticated) {
+        onSetAdmin(true);
+        setAuthModalOpen(false);
+        setCodeInput('');
+        setAuthError('');
+        onNotify('success', 'Akses diterima! Selamat datang di Dasbor Pengelola (Admin).');
+      } else {
+        setAuthError(
+          data?.error || 'Kode akses salah atau layanan autentikasi belum siap.'
+        );
+      }
+    } catch {
+      setAuthError(
+        'Gagal terhubung ke server autentikasi (/api/admin-auth). Pastikan dijalankan melalui Vercel atau vercel dev.'
+      );
+    } finally {
+      setIsVerifying(false);
     }
   };
 
@@ -138,8 +167,7 @@ export const AboutTab: React.FC<AboutTabProps> = ({
           accessLogs={accessLogs}
           onClearAccessLogs={onClearAccessLogs}
           onLogout={() => {
-            onSetAdmin(false);
-            onNotify('info', 'Mode Admin telah dikunci kembali.');
+            void onAdminLogout();
           }}
           onNotify={onNotify}
         />
@@ -389,7 +417,7 @@ export const AboutTab: React.FC<AboutTabProps> = ({
                 </button>
               </div>
 
-              <form onSubmit={handleUnlock} className="p-5 bg-white/95 space-y-4">
+              <form onSubmit={(e) => void handleUnlock(e)} className="p-5 bg-white/95 space-y-4">
                 <p className="text-[13px] text-[#356359] leading-relaxed">
                   Masukkan kode sandi pengelola untuk membuka Dasbor Admin eksklusif Health OASEN Library.
                 </p>
@@ -429,17 +457,28 @@ export const AboutTab: React.FC<AboutTabProps> = ({
                 <div className="flex items-center justify-end gap-2">
                   <button
                     type="button"
+                    disabled={isVerifying}
                     onClick={() => setAuthModalOpen(false)}
-                    className="px-4 py-2 rounded-xl border border-teal-800/15 text-[#2c5d53] hover:bg-teal-50 text-[13px] font-semibold cursor-pointer"
+                    className="px-4 py-2 rounded-xl border border-teal-800/15 text-[#2c5d53] hover:bg-teal-50 text-[13px] font-semibold disabled:opacity-50 cursor-pointer"
                   >
                     Batal
                   </button>
                   <button
                     type="submit"
-                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#0e6257] to-[#1f9681] text-white text-[13px] font-bold shadow-md hover:brightness-110 cursor-pointer"
+                    disabled={isVerifying || !codeInput}
+                    className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-gradient-to-r from-[#0e6257] to-[#1f9681] text-white text-[13px] font-bold shadow-md hover:brightness-110 disabled:opacity-55 cursor-pointer"
                   >
-                    <KeyRound className="w-3.5 h-3.5" />
-                    Buka Dasbor
+                    {isVerifying ? (
+                      <>
+                        <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        Memverifikasi...
+                      </>
+                    ) : (
+                      <>
+                        <KeyRound className="w-3.5 h-3.5" />
+                        Buka Dasbor
+                      </>
+                    )}
                   </button>
                 </div>
               </form>

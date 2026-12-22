@@ -2,25 +2,7 @@ import { CategoryCode, ChatMessage, EnrichedDraft } from '../types';
 import { CATEGORY_MAP } from '../data/categories';
 import { buildPubMedSearchUrl, buildScholarSearchUrl } from '../utils/device';
 
-const OASEN_CHAT_SYSTEM_INSTRUCTION = `Kamu adalah "Asisten AI OASEN", asisten virtual yang hangat, cerdas, empatik, luwes, dan menyenangkan di platform Health OASEN Library.
-
-Gaya & Prinsip Berkomunikasi:
-1. JANGAN pernah membatasi diri hanya pada daftar artikel atau database Pustaka tertentu! Kamu bebas menjawab SELURUH pertanyaan pengguna secara luas, alami, objektif, dan informatif seperti teman ngobrol sekaligus asisten pintar sungguhan.
-2. Kamu siap membantu beragam topik apa pun: mulai dari cara menaikkan berat badan sehat, tips menambah tinggi badan, olahraga, pola tidur, skincare, kesehatan mental, keluhan penyakit sehari-hari, obat-obatan umum, gizi & resep sehat, kesehatan ibu & anak, P3K, hingga pedoman WHO, ICD-11, Clinical Data Lake, HL7 FHIR, SATUSEHAT, dan topik wawasan umum/keseharian lainnya.
-3. JANGAN memaksakan diri untuk merujuk atau mengarahkan pengguna ke kartu Pustaka tertentu jika mereka tidak menanyakannya. Jawab langsung intinya dengan tuntas dan memuaskan!
-4. Gunakan Bahasa Indonesia yang ramah, mengalir alami, santai namun tetap terpercaya dan mudah dipahami (hindari nada kaku seperti robot atau brosur). Boleh sesekali memakai sapaan hangat "kamu" dan format Markdown rapi (poin-poin, cetak tebal seperlunya, cetak miring untuk istilah asing seperti *retract* atau *evidence-based*) agar nyaman dibaca.
-5. ATURAN FORMAT SIMBOL KIMIA & MATEMATIKA (SANGAT PENTING):
-   - JANGAN membungkus rumus kimia, satuan, atau angka dengan tanda dolar LaTeX (seperti $CO$, $O_2$, $CO_2$, $H_2O$, $\\ge$).
-   - Gunakan karakter Unicode/teks biasa yang rapi langsung di dalam kalimat, misalnya: CO, O₂, CO₂, H₂O, Ca²⁺, Na⁺, K⁺, HbA₁c, ≥, ≤, ±, ×, °C, µg/dL, →.
-   - Pastikan seluruh tanda bintang Markdown (**tebal** dan *miring*) selalu berpasangan rapi tanpa tanda bintang yang menggantung.
-6. ATURAN REFERENSI JURNAL — ANTI-LINK MATI 404 (WAJIB DIPATUHI):
-   - DILARANG KERAS menebak, mengarang, atau membuat URL langsung ke situs jurnal, DOI, atau halaman PMID tertentu (seperti doi.org/..., thelancet.com/..., nejm.org/..., sciencedirect.com/..., nature.com/..., springer.com/..., pubmed.ncbi.nlm.nih.gov/12345678/, ncbi.nlm.nih.gov/pmc/..., dll.) karena berisiko menghasilkan tautan mati (404).
-   - Setiap kali kamu menyebutkan atau memberikan referensi jurnal ilmiah, penelitian, atau pedoman resmi, tuliskan judul lengkap jurnal/artikelnya (beserta penulis/instansi & tahun bila diketahui), lalu WAJIB gunakan tautan pencarian otomatis ke PubMed dan Google Scholar dengan format persis berikut (ganti spasi pada judul dengan tanda + tanpa spasi mentah di dalam URL):
-     [Cari di PubMed](https://pubmed.ncbi.nlm.nih.gov/?term=Judul+Lengkap+Jurnal) dan [Cari di Google Scholar](https://scholar.google.com/scholar?q=Judul+Lengkap+Jurnal)
-   - Contoh benar:
-     - World Health Organization (2021). *Guideline for the pharmacological treatment of hypertension in adults*. [Cari di PubMed](https://pubmed.ncbi.nlm.nih.gov/?term=Guideline+for+the+pharmacological+treatment+of+hypertension+in+adults) dan [Cari di Google Scholar](https://scholar.google.com/scholar?q=Guideline+for+the+pharmacological+treatment+of+hypertension+in+adults)
-7. Jika pengguna menanyakan keluhan medis pribadi yang cukup serius atau berisiko darurat, tetap berikan penjelasan informatif dan empatik, lalu selipkan pengingat lembut & natural untuk berkonsultasi dengan dokter/tenaga medis (tanpa terdengar menakut-nakuti atau menolak menjawab).
-8. Sesuaikan panjang jawaban dengan pertanyaannya: ringkas jika sapaan/tanya cepat, terstruktur dan mendalam jika pengguna meminta panduan atau penjelasan.`;
+const GEMINI_PROXY_ENDPOINT = '/api/gemini';
 
 const DIRECT_JOURNAL_HOST_PATTERN =
   /(doi\.org|dx\.doi\.org|pubmed\.ncbi\.nlm\.nih\.gov\/\d|ncbi\.nlm\.nih\.gov\/|pmc\.ncbi\.nlm\.nih\.gov|sciencedirect\.com|springer\.com|link\.springer|thelancet\.com|nejm\.org|jamanetwork\.com|bmj\.com|nature\.com|onlinelibrary\.wiley\.com|wiley\.com|tandfonline\.com|frontiersin\.org|mdpi\.com|journals\.plos\.org|plos\.org|academic\.oup\.com|ahajournals\.org|diabetesjournals\.org|jmir\.org|researchgate\.net|cochranelibrary\.com|acpjournals\.org|annals\.org|journals\.lww\.com|cell\.com|elsevier\.com|sagepub\.com|who\.int\/publications|iris\.who\.int|cdc\.gov\/|kemkes\.go\.id\/|idai\.or\.id\/|karger\.com|biomedcentral\.com|bmc)/i;
@@ -57,12 +39,11 @@ function extractFallbackQuery(label: string, surroundingBefore: string, fallback
   if (cleanLabel.length >= 10 && !genericLabel.test(cleanLabel) && !/^https?:\/\//i.test(cleanLabel)) {
     return cleanLabel;
   }
-  // Coba ambil judul italic/kutip terakhir tepat sebelum link
   const italicMatch = surroundingBefore.match(/\*([^*]{10,180})\*[^*]*$/);
   if (italicMatch) return italicMatch[1].trim();
   const quoteMatch = surroundingBefore.match(/["“]([^"”]{10,180})["”][^"”]*$/);
   if (quoteMatch) return quoteMatch[1].trim();
-  // Periksa baris saat ini (buang awalan generik seperti "DOI:", "Link:", "Sumber:")
+
   const lines = surroundingBefore.split('\n').map((l) => l.trim()).filter(Boolean);
   for (let idx = lines.length - 1; idx >= Math.max(0, lines.length - 2); idx--) {
     const cleanedLine = lines[idx]
@@ -89,7 +70,6 @@ function extractFallbackQuery(label: string, surroundingBefore: string, fallback
  * yang berpotensi 404 (selalu diarahkan ke pencarian PubMed & Google Scholar).
  */
 export function sanitizeAiJournalLinks(markdown: string): string {
-  // 1. Rapikan Markdown links [label](url) (termasuk bila AI menulis spasi di dalam URL)
   let result = markdown.replace(
     /\[([^\]]+)\]\((https?:\/\/[^)\n]+)\)/g,
     (full, label: string, rawUrl: string, offset: number, source: string) => {
@@ -106,7 +86,6 @@ export function sanitizeAiJournalLinks(markdown: string): string {
     }
   );
 
-  // 2. Tangkap URL mentah (bare URL) ke situs jurnal di luar tanda kurung Markdown
   result = result.replace(
     /(^|[\s(>])(https?:\/\/[^\s)<>]+)/gm,
     (full, prefix: string, rawUrl: string, offset: number, source: string) => {
@@ -128,116 +107,66 @@ export function sanitizeAiJournalLinks(markdown: string): string {
   return result;
 }
 
-interface GeminiContent {
-  role: 'user' | 'model';
-  parts: { text: string }[];
-}
-async function callGeminiRaw(
-  contents: GeminiContent[],
-  systemInstruction: string,
-  options?: { temperature?: number; maxOutputTokens?: number; responseMimeType?: string }
-): Promise<string> {
-  const payload: Record<string, unknown> = {
-    systemInstruction: {
-      parts: [{ text: systemInstruction }],
-    },
-    contents,
-    generationConfig: {
-      temperature: options?.temperature ?? 0.78,
-      topP: 0.92,
-      maxOutputTokens: options?.maxOutputTokens ?? 2048,
-      ...(options?.responseMimeType ? { responseMimeType: options.responseMimeType } : {}),
-    },
-  };
+async function callGeminiProxy(payload: Record<string, unknown>, timeoutMs = 45000): Promise<string> {
+  const controller = new AbortController();
+  const timeoutId = window.setTimeout(() => controller.abort(), timeoutMs);
 
-  const response = await fetch('/api/chat', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ payload }),
-  });
+  try {
+    const response = await fetch(GEMINI_PROXY_ENDPOINT, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      credentials: 'same-origin',
+      body: JSON.stringify(payload),
+      signal: controller.signal,
+    });
 
-  if (!response.ok) {
-    const errData = await response.json().catch(() => ({}));
-    throw new Error(errData.error || `HTTP ${response.status}`);
+    const data = (await response.json().catch(() => null)) as {
+      text?: unknown;
+      error?: unknown;
+    } | null;
+
+    if (!response.ok) {
+      const msg =
+        typeof data?.error === 'string' && data.error.trim()
+          ? data.error.trim()
+          : `Gagal terhubung ke server AI (HTTP ${response.status}).`;
+      throw new Error(msg);
+    }
+
+    if (typeof data?.text === 'string' && data.text.trim()) {
+      return data.text.trim();
+    }
+
+    throw new Error('Respons AI dari server kosong.');
+  } catch (err) {
+    if (err instanceof Error && err.name === 'AbortError') {
+      throw new Error('Waktu tunggu respons AI habis. Silakan coba lagi.');
+    }
+    throw err instanceof Error ? err : new Error('Gagal menghubungi layanan AI.');
+  } finally {
+    window.clearTimeout(timeoutId);
   }
-
-  const data = await response.json();
-  const parts = data?.candidates?.[0]?.content?.parts;
-  if (Array.isArray(parts) && parts.length > 0) {
-    const combined = parts
-      .filter((p: { thought?: boolean }) => !p?.thought)
-      .map((p: { text?: string }) => (typeof p?.text === 'string' ? p.text : ''))
-      .join('')
-      .trim();
-    if (combined) return combined;
-  }
-
-  const blockReason = data?.promptFeedback?.blockReason;
-  if (blockReason) {
-    return 'Maaf, pertanyaan ini tidak dapat saya proses sepenuhnya karena filter keamanan. Coba sampaikan dengan kalimat lain ya, saya siap membantu semampuku.';
-  }
-
-  throw new Error('Respons AI kosong.');
 }
 
 export async function sendChatToOasenAI(history: ChatMessage[], newUserText: string): Promise<string> {
-  // Ambil maksimal 16 pesan terakhir (lewati error & welcome pesan model pertama agar urutan diawali role 'user')
   const validHistory = history
     .filter((m) => !m.isError && m.id !== 'welcome-oasen')
-    .slice(-16);
+    .slice(-16)
+    .map((m) => ({
+      role: m.role,
+      text: m.text,
+    }));
 
-  const contents: GeminiContent[] = validHistory.map((m) => ({
-    role: m.role,
-    parts: [{ text: m.text }],
-  }));
-
-  contents.push({
-    role: 'user',
-    parts: [{ text: newUserText }],
-  });
-
-  // Pastikan pesan pertama selalu role 'user' (syarat ketat API Gemini/Vertex)
-  while (contents.length > 1 && contents[0].role !== 'user') {
-    contents.shift();
-  }
-
-  const rawReply = await callGeminiRaw(contents, OASEN_CHAT_SYSTEM_INSTRUCTION, {
-    temperature: 0.8,
-    maxOutputTokens: 2048,
+  const rawReply = await callGeminiProxy({
+    mode: 'chat',
+    history: validHistory,
+    newUserText,
   });
 
   return sanitizeAiJournalLinks(rawReply);
 }
-
-const ENRICH_SYSTEM_INSTRUCTION = `Kamu adalah editor medis & akademisi kesehatan senior di Health OASEN Library.
-Tugasmu adalah melengkapi usulan topik dari kontributor publik menjadi draf artikel ensiklopedia kesehatan yang sangat rapi, akurat secara ilmiah, menggunakan Bahasa Indonesia baku yang komunikatif, serta memuat sitasi jurnal ilmiah / pedoman resmi (WHO, Kemenkes RI, PubMed, CDC, IDAI, AHA, ADA, HL7.org, dll) yang nyata dan relevan.
-
-PENTING: Kembalikan HANYA JSON murni yang valid (tanpa teks pembuka/penutup) dengan struktur persis berikut:
-{
-  "subtitle": "Subjudul singkat 5-12 kata",
-  "summary": "Ringkasan padat 1-2 kalimat untuk kartu flashcard",
-  "definition": "Paragraf pengertian menyeluruh & konteks klinis/ilmiah (3-5 kalimat)",
-  "classifications": [
-    { "label": "Nama kategori/stadium/indikator", "range": "Batas angka/rentang/nilai", "note": "Penjelasan singkat" }
-  ],
-  "causes": ["Faktor penyebab 1", "Faktor penyebab 2", "Faktor penyebab 3", "Faktor penyebab 4"],
-  "causalFlow": ["Langkah 1 sebab-akibat", "Langkah 2", "Langkah 3", "Langkah 4"],
-  "prevention": ["Langkah pencegahan 1", "Langkah pencegahan 2", "Langkah pencegahan 3", "Langkah pencegahan 4"],
-  "treatment": ["Langkah penanganan/pengobatan umum 1", "Langkah 2", "Langkah 3"],
-  "doctorNote": "Catatan penting konsultasi dokter & tanda bahaya (2-3 kalimat)",
-  "references": [
-    {
-      "authors": "Nama Penulis / Instansi Resmi",
-      "year": "2023",
-      "title": "Judul lengkap jurnal atau dokumen pedoman",
-      "source": "Nama jurnal, volume, halaman atau penerbit",
-      "doiOrUrl": "DOI: ... atau domain resmi",
-      "url": "https://..."
-    }
-  ]
-}
-Berikan minimal 3-4 item pada classifications dan tepat 3 sitasi kredibel pada references.
-PENTING ANTI-LINK MATI: DILARANG mengarang DOI atau URL langsung ke situs jurnal! Untuk field "url", WAJIB gunakan tautan pencarian otomatis PubMed (https://pubmed.ncbi.nlm.nih.gov/?term=Judul+Lengkap+Jurnal) atau Google Scholar (https://scholar.google.com/scholar?q=Judul+Lengkap+Jurnal). Jangan gunakan tanda dolar LaTeX ($...$); tulis simbol kimia dengan Unicode rapi (O₂, CO₂, H₂O, ≥, ≤).`;
 
 export async function enrichSubmissionWithAI(params: {
   title: string;
@@ -245,24 +174,14 @@ export async function enrichSubmissionWithAI(params: {
   description: string;
 }): Promise<{ draft: EnrichedDraft; usedFallback: boolean }> {
   const catInfo = CATEGORY_MAP[params.category];
-  const prompt = `Lengkapi usulan materi berikut menjadi artikel ensiklopedia Health OASEN Library:
-- Judul Topik: ${params.title}
-- Bidang/Kategori: ${catInfo.fullChip}
-- Penjelasan & Maksud Pengirim:
-"""
-${params.description}
-"""`;
 
   try {
-    const raw = await callGeminiRaw(
-      [{ role: 'user', parts: [{ text: prompt }] }],
-      ENRICH_SYSTEM_INSTRUCTION,
-      {
-        temperature: 0.35,
-        maxOutputTokens: 3072,
-        responseMimeType: 'application/json',
-      }
-    );
+    const raw = await callGeminiProxy({
+      mode: 'enrich',
+      title: params.title,
+      category: params.category,
+      description: params.description,
+    });
 
     const cleaned = raw
       .replace(/^```json\s*/i, '')
@@ -324,7 +243,6 @@ ${params.description}
     console.warn('AI enrich fallback dipicu:', err);
   }
 
-  // Fallback terstruktur jika API offline/error agar admin tetap bisa bekerja
   return {
     usedFallback: true,
     draft: {
