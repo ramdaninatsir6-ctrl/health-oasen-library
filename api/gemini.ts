@@ -91,7 +91,44 @@ interface GeminiProxyBody {
   title?: unknown;
   category?: unknown;
   description?: unknown;
+  content?: unknown;
+  sourceHint?: unknown;
 }
+
+const CREDIBILITY_SYSTEM_INSTRUCTION = `Kamu adalah evaluator literasi kesehatan berbasis bukti ilmiah (evidence-based medicine) di Health OASEN Library.
+Tugasmu adalah mengaudit kredibilitas suatu klaim, berita, pesan berantai, atau informasi kesehatan dari pengguna menggunakan rubrik CRAAP (Currency, Relevance, Authority, Accuracy, Purpose) dan indikator kualitas informasi pasien DISCERN.
+
+PENTING: Kembalikan HANYA JSON murni yang valid (tanpa teks pembuka/penutup) dengan struktur persis berikut:
+{
+  "overallScore": 75,
+  "verdict": "credible" | "caution" | "misleading",
+  "verdictLabel": "Kredibel / Terpercaya" | "Perlu Verifikasi Lanjutan" | "Berisiko Misinformasi",
+  "summary": "Ringkasan evaluasi objektif 2-3 kalimat dalam Bahasa Indonesia yang jelas dan empatik.",
+  "craap": [
+    { "key": "currency", "label": "Currency (Kebaruan)", "score": 15, "reason": "Penjelasan singkat berbasis teks yang diuji" },
+    { "key": "relevance", "label": "Relevance (Relevansi)", "score": 16, "reason": "Penjelasan singkat" },
+    { "key": "authority", "label": "Authority (Otoritas Sumber)", "score": 14, "reason": "Penjelasan singkat" },
+    { "key": "accuracy", "label": "Accuracy (Akurasi Ilmiah)", "score": 15, "reason": "Penjelasan singkat dibanding konsensus medis/WHO/Kemenkes" },
+    { "key": "purpose", "label": "Purpose (Tujuan & Bias)", "score": 15, "reason": "Penjelasan singkat apakah edukatif, promosi, atau sensasional" }
+  ],
+  "discern": [
+    { "question": "Apakah tujuan informasi disampaikan dengan jelas dan objektif?", "status": "yes" | "partial" | "no", "note": "Alasan singkat" },
+    { "question": "Apakah sumber bukti/referensi ilmiah disebutkan secara jelas?", "status": "yes" | "partial" | "no", "note": "Alasan singkat" },
+    { "question": "Apakah manfaat dan risiko dijelaskan secara seimbang tanpa klaim berlebihan?", "status": "yes" | "partial" | "no", "note": "Alasan singkat" },
+    { "question": "Apakah terdapat area ketidakpastian ilmiah atau batasan kondisi yang dijelaskan?", "status": "yes" | "partial" | "no", "note": "Alasan singkat" },
+    { "question": "Apakah informasi mendorong diskusi atau konsultasi dengan tenaga medis profesional?", "status": "yes" | "partial" | "no", "note": "Alasan singkat" }
+  ],
+  "redFlags": ["Tanda bahaya/indikasi misinformasi jika ada; kosongkan array [] jika tidak ada"],
+  "verificationQueries": ["Kata kunci pencarian ilmiah bahasa Inggris/Indonesia 1", "Kata kunci pencarian 2"],
+  "recommendation": "Saran tindak lanjut praktis bagi pembaca (1-2 kalimat)."
+}
+
+Aturan Penilaian:
+- Setiap skor CRAAP bernilai integer 0 hingga 20, dan "overallScore" adalah jumlah total kelimanya (0-100).
+- Jika klaim berupa mitos/hoaks medis atau promosi obat/suplemen "menyembuhkan semua penyakit", turunkan skor Accuracy, Authority, dan Purpose secara tegas, beri verdict "misleading", dan tuliskan redFlags yang spesifik.
+- Jika klaim benar secara ilmiah namun tanpa sumber/tahun jelas (misal potongan pesan singkat), beri skor moderat dan verdict "caution" agar pengguna tahu perlu mengecek sumber primer.
+- DILARANG mengarang URL langsung ke jurnal atau DOI tertentu! Untuk "verificationQueries", berikan 2-3 frasa kata kunci pencarian yang bersih untuk dicari di PubMed/Google Scholar.
+- Jangan gunakan tanda dolar LaTeX ($...$); gunakan Unicode rapi (O₂, CO₂, ≥, ≤).`;
 
 let cachedWorkingModel: string | null = null;
 
@@ -291,5 +328,44 @@ ${description.slice(0, 4000)}
     return;
   }
 
-  sendJson(res, 400, { error: 'Mode permintaan tidak valid. Gunakan "chat" atau "enrich".' });
+  if (mode === 'credibility') {
+    const content = typeof body?.content === 'string' ? body.content.trim() : '';
+    const sourceHint = typeof body?.sourceHint === 'string' ? body.sourceHint.trim() : '';
+
+    if (content.length < 15 || content.length > 4000) {
+      sendJson(res, 400, {
+        error: 'Teks informasi kesehatan harus berisi 15 hingga 4.000 karakter.',
+      });
+      return;
+    }
+
+    const prompt = `Audit kredibilitas informasi kesehatan berikut berdasarkan rubrik CRAAP dan DISCERN:
+- Petunjuk Sumber / Platform (opsional dari pengguna): ${sourceHint ? sourceHint.slice(0, 200) : '(Tidak disebutkan)'}
+- Teks / Klaim / Kutipan Berita yang Diuji:
+"""
+${content}
+"""`;
+
+    try {
+      const text = await callGeminiServer(
+        apiKey,
+        [{ role: 'user', parts: [{ text: prompt }] }],
+        CREDIBILITY_SYSTEM_INSTRUCTION,
+        {
+          temperature: 0.25,
+          maxOutputTokens: 2400,
+          responseMimeType: 'application/json',
+        }
+      );
+      sendJson(res, 200, { text });
+    } catch (err) {
+      console.error('Gemini credibility proxy error:', err instanceof Error ? err.message : err);
+      sendJson(res, 502, {
+        error: 'Gagal menghubungi layanan AI untuk mengaudit informasi. Silakan coba beberapa saat lagi.',
+      });
+    }
+    return;
+  }
+
+  sendJson(res, 400, { error: 'Mode permintaan tidak valid. Gunakan "chat", "enrich", atau "credibility".' });
 }
